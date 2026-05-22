@@ -5,9 +5,8 @@ use std::time::Duration;
 
 use adw::prelude::*;
 use gtk::gio;
-use gtk::glib;
-use gtk::prelude::*;
 use webkit::WebView;
+use webkit::prelude::WebViewExt;
 
 const DEFAULT_PORT: u16 = 8584;
 
