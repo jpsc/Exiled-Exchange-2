@@ -1,4 +1,4 @@
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::process::{Child, Command, Stdio};
 use std::rc::Rc;
 use std::time::Duration;
@@ -21,7 +21,9 @@ fn main() {
 }
 
 fn build_ui(app: &adw::Application) {
-    let backend = Rc::new(spawn_backend().expect("failed to spawn native backend"));
+    let backend = Rc::new(RefCell::new(
+        spawn_backend().expect("failed to spawn native backend"),
+    ));
     wait_for_backend(DEFAULT_PORT);
 
     let window = adw::ApplicationWindow::builder()
@@ -61,12 +63,9 @@ fn build_ui(app: &adw::Application) {
     app.add_action(&action);
     app.set_accels_for_action("app.toggle-overlay", &["<Ctrl>space"]);
 
-    {
-        let mut backend = backend;
-        app.connect_shutdown(move |_| {
-            let _ = backend.kill();
-        });
-    }
+    app.connect_shutdown(move |_| {
+        let _ = backend.borrow_mut().kill();
+    });
 
     window.present();
 }
