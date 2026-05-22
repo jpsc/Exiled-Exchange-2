@@ -13,6 +13,12 @@ class HostTransport {
   logs = shallowRef("");
   version = shallowRef("0.0.00000");
   updateInfo = shallowRef<UpdateInfo>({ state: "initial" });
+  capabilities = shallowRef({
+    supportsGlobalShortcuts: true,
+    supportsOverlayAttach: true,
+    supportsOcr: true,
+    hostType: "electron" as "electron" | "native",
+  });
 
   async init() {
     this.onEvent("MAIN->CLIENT::log-entry", (entry) => {
@@ -20,6 +26,9 @@ class HostTransport {
     });
     this.onEvent("MAIN->CLIENT::updater-state", (info) => {
       this.updateInfo.value = info;
+    });
+    this.onEvent("MAIN->CLIENT::host-capabilities", (capabilities) => {
+      this.capabilities.value = capabilities;
     });
     await new Promise((resolve) => {
       this.socket = new Sockette(`ws://${window.location.host}/events`, {

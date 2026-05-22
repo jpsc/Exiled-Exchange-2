@@ -1,0 +1,38 @@
+pkgname=exiled-exchange-2-native-git
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Exiled Exchange 2 native host (GTK4/libadwaita) for Wayland/Hyprland"
+arch=('x86_64')
+url="https://github.com/Kvan7/exiled-exchange-2"
+license=('MIT')
+depends=(
+  'gtk4'
+  'libadwaita'
+  'webkitgtk-6.0'
+  'xdg-desktop-portal'
+  'xdg-desktop-portal-hyprland'
+  'nodejs'
+)
+makedepends=('git' 'cargo' 'npm')
+source=("git+$url.git")
+sha256sums=('SKIP')
+
+build() {
+  cd "$srcdir/exiled-exchange-2"
+  cd renderer
+  npm ci
+  npm run make-index-files
+  npm run build
+  cd ../main
+  npm ci
+  npm run build
+  cd ../native
+  cargo build --release
+}
+
+package() {
+  cd "$srcdir/exiled-exchange-2"
+  install -Dm755 native/target/release/exiled-exchange-2-native \
+    "$pkgdir/usr/bin/exiled-exchange-2-native"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

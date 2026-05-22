@@ -1,36 +1,40 @@
 import { promises as fs, watchFile, unwatchFile } from "fs";
 import path from "path";
-import { app } from "electron";
 import { guessFileLocation } from "./utils";
 import { ServerEvents } from "../server";
 import { Logger } from "../RemoteLogger";
 import { FileWriter } from "./FileWriter";
+import type { HostEnv } from "../host-env";
 
-const POSSIBLE_PATH =
-  process.platform === "win32"
-    ? [
-        "C:\\Program Files (x86)\\Grinding Gear Games\\Path of Exile 2\\logs\\Client.txt",
-        "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Path of Exile 2\\logs\\Client.txt",
-      ]
-    : process.platform === "linux"
-      ? [
-          path.join(
-            app.getPath("home"),
-            ".wine/drive_c/Program Files (x86)/Grinding Gear Games/Path of Exile 2/logs/Client.txt",
-          ),
-          path.join(
-            app.getPath("home"),
-            ".local/share/Steam/steamapps/common/Path of Exile 2/logs/Client.txt",
-          ),
-        ]
-      : process.platform === "darwin"
-        ? [
-            path.join(
-              app.getPath("home"),
-              "Library/Caches/com.GGG.PathOfExile/Logs/Client.txt",
-            ),
-          ]
-        : [];
+function getPossiblePaths(env: HostEnv): string[] {
+  if (process.platform === "win32") {
+    return [
+      "C:\\Program Files (x86)\\Grinding Gear Games\\Path of Exile 2\\logs\\Client.txt",
+      "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Path of Exile 2\\logs\\Client.txt",
+    ];
+  }
+  if (process.platform === "linux") {
+    return [
+      path.join(
+        env.getPath("home"),
+        ".wine/drive_c/Program Files (x86)/Grinding Gear Games/Path of Exile 2/logs/Client.txt",
+      ),
+      path.join(
+        env.getPath("home"),
+        ".local/share/Steam/steamapps/common/Path of Exile 2/logs/Client.txt",
+      ),
+    ];
+  }
+  if (process.platform === "darwin") {
+    return [
+      path.join(
+        env.getPath("home"),
+        "Library/Caches/com.GGG.PathOfExile/Logs/Client.txt",
+      ),
+    ];
+  }
+  return [];
+}
 
 export class GameLogWatcher {
   private _wantedPath: string | null = null;
@@ -50,6 +54,7 @@ export class GameLogWatcher {
     private server: ServerEvents,
     private logger: Logger,
     private fileWriter: FileWriter,
+    private env: HostEnv,
   ) {
     this.server.onEventAnyClient("CLIENT->MAIN::re-parse-log", async () => {
       if (this._state) {
@@ -91,7 +96,8 @@ export class GameLogWatcher {
     }
 
     if (!logFile.length) {
-      const guessedPath = await guessFileLocation(POSSIBLE_PATH);
+      const possiblePaths = getPossiblePaths(this.env);
+      const guessedPath = await guessFileLocation(possiblePaths);
       if (guessedPath) {
         logFile = guessedPath;
       } else {
@@ -99,8 +105,8 @@ export class GameLogWatcher {
           this.logger.write(
             "error [GameLogWatcher] Found 2 log files, please enter one into settings:",
           );
-          for (const path of POSSIBLE_PATH) {
-            this.logger.write(`\n ${path}`);
+          for (const possiblePath of possiblePaths) {
+            this.logger.write(`\n ${possiblePath}`);
           }
         } else {
           this.logger.write("error [GameLogWatcher] No log file found");

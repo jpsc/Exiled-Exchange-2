@@ -1,8 +1,8 @@
 import path from "path";
-import { app } from "electron";
 import { ServerEvents } from "../server";
 import { promises as fs, existsSync } from "fs";
 import { Logger } from "../RemoteLogger";
+import type { HostEnv } from "../host-env";
 
 enum FileChannel {
   Item = "item",
@@ -11,13 +11,9 @@ enum FileChannel {
 
 export class FileWriter {
   // NOTE: not just for csv now, but keeping for back combat
-  private defaultUploadsPath = path.join(
-    app.getPath("userData"),
-    "apt-data",
-    "csv-data",
-  );
+  private defaultUploadsPath: string;
 
-  private uploadsPath = this.defaultUploadsPath;
+  private uploadsPath = "";
 
   private _state: {
     itemFile: fs.FileHandle | null;
@@ -31,7 +27,14 @@ export class FileWriter {
   constructor(
     private server: ServerEvents,
     private logger: Logger,
+    env: HostEnv,
   ) {
+    this.defaultUploadsPath = path.join(
+      env.getPath("userData"),
+      "apt-data",
+      "csv-data",
+    );
+    this.uploadsPath = this.defaultUploadsPath;
     this.server.onEventAnyClient("CLIENT->MAIN::write-data", async (e) => {
       if (!this._enabled) return;
       if (

@@ -1,17 +1,17 @@
 import type { ServerEvents } from "../server";
-import { app } from "electron";
 import fs from "fs/promises";
 import path from "path";
+import type { HostEnv } from "../host-env";
 
 export class ConfigStore {
   private isTmpFile = false;
-  private cfgPath = path.join(
-    app.getPath("userData"),
-    "apt-data",
-    "config.json",
-  );
+  private cfgPath: string;
 
-  constructor(server: ServerEvents) {
+  constructor(
+    server: ServerEvents,
+    private env: HostEnv,
+  ) {
+    this.cfgPath = path.join(this.env.getPath("userData"), "apt-data", "config.json");
     server.onEventAnyClient("CLIENT->MAIN::save-config", (cfg) => {
       this.save(cfg.contents, cfg.isTemporary);
       server.sendEventTo("broadcast", {
@@ -40,7 +40,7 @@ export class ConfigStore {
       await fs.mkdir(path.dirname(this.cfgPath), { recursive: true });
       await fs.writeFile(this.cfgPath, contents);
     } catch {
-      app.exit(1);
+      this.env.exit(1);
     }
   }
 }

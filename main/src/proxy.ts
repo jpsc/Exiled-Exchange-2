@@ -1,6 +1,6 @@
 import type { Server } from "http";
-import { app, net } from "electron";
 import type { Logger } from "./RemoteLogger";
+import type { HostEnv } from "./host-env";
 
 const PROXY_HOSTS = [
   { host: "www.pathofexile.com", official: true },
@@ -20,7 +20,11 @@ const PROXY_HOSTS = [
 
 // eslint-disable-next-line @typescript-eslint/no-extraneous-class
 export class HttpProxy {
-  constructor(server: Server, logger: Logger) {
+  constructor(
+    server: Server,
+    logger: Logger,
+    env: HostEnv,
+  ) {
     server.addListener("request", (req, res) => {
       if (!req.url?.startsWith("/proxy/")) return;
       const host = req.url.split("/", 3)[2];
@@ -41,38 +45,46 @@ export class HttpProxy {
           delete req.headers[key];
         }
       }
+      const proxyHeaders: Record<string, string> = {};
+      for (const [key, value] of Object.entries(req.headers)) {
+        if (typeof value === "string") {
+          proxyHeaders[key] = value;
+        } else if (Array.isArray(value)) {
+          proxyHeaders[key] = value.join(", ");
+        }
+      }
 
-      const proxyReq = net.request({
-        url: "https://" + req.url.slice("/proxy/".length),
-        method: req.method,
-        headers: {
-          ...req.headers,
-          "user-agent": app.userAgentFallback,
-        },
-        useSessionCookies: true,
-        referrerPolicy: "no-referrer-when-downgrade",
-      });
-      proxyReq.addListener("response", (proxyRes) => {
+      (async () => {
         try {
-          const resHeaders = { ...proxyRes.headers };
-          delete resHeaders["content-encoding"];
-          res.writeHead(
-            proxyRes.statusCode,
-            proxyRes.statusMessage,
-            resHeaders,
+          const body =
+            req.method === "GET" || req.method === "HEAD"
+              ? undefined
+              : (req as unknown as ReadableStream);
+          const proxyRes = await fetch(
+            "https://" + req.url!.slice("/proxy/".length),
+            {
+              method: req.method,
+              headers: {
+                ...proxyHeaders,
+                "user-agent": env.getUserAgent(),
+              },
+              body,
+              duplex: "half",
+            } as RequestInit,
           );
-          (proxyRes as unknown as NodeJS.ReadableStream).pipe(res);
+          const headers = Object.fromEntries(proxyRes.headers.entries());
+          delete headers["content-encoding"];
+          res.writeHead(proxyRes.status, proxyRes.statusText, headers);
+          if (proxyRes.body) {
+            (proxyRes.body as unknown as NodeJS.ReadableStream).pipe(res);
+          } else {
+            res.end();
+          }
         } catch (error) {
           logger.write(`error [proxy] ${(error as Error).message} (${host})`);
-          res.destroy();
+          res.destroy(error as Error);
         }
-      });
-      proxyReq.addListener("error", (err) => {
-        logger.write(`error [proxy] ${err.message} (${host})`);
-        res.destroy(err);
-      });
-
-      req.pipe(proxyReq as unknown as NodeJS.WritableStream);
+      })();
     });
   }
 }

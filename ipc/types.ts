@@ -86,6 +86,7 @@ export type IpcEvent =
   | IpcClientIsActive
   | IpcLogEntry
   | IpcHostConfig
+  | IpcHostCapabilities
   | IpcWidgetAction
   | IpcItemText
   | IpcOcrText
@@ -133,6 +134,16 @@ type IpcTrackArea = Event<
 >;
 
 type IpcHostConfig = Event<"CLIENT->MAIN::update-host-config", HostConfig>;
+
+type IpcHostCapabilities = Event<
+  "MAIN->CLIENT::host-capabilities",
+  {
+    supportsGlobalShortcuts: boolean;
+    supportsOverlayAttach: boolean;
+    supportsOcr: boolean;
+    hostType: "electron" | "native";
+  }
+>;
 
 type IpcClientIsActive = Event<
   "CLIENT->MAIN::used-recently",

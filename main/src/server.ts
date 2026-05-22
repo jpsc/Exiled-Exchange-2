@@ -4,18 +4,15 @@ import { createServer } from "http";
 import { EventEmitter } from "events";
 import * as fs from "fs";
 import * as path from "path";
-import { app } from "electron";
 import { IpcEvent, IpcEventPayload, HostState } from "../../ipc/types";
 import { ConfigStore } from "./host-files/ConfigStore";
 import { addFileUploadRoutes } from "./host-files/file-uploads";
-import type { AppUpdater } from "./AppUpdater";
 import type { Logger } from "./RemoteLogger";
+import type { HostEnv } from "./host-env";
 
 export const server = createServer();
 const websocketServer = new WebSocketServer({ noServer: true });
 let lastActiveClient: WebSocket;
-
-addFileUploadRoutes(server);
 
 if (!process.env.VITE_DEV_SERVER_URL) {
   server.addListener("request", (req, res) => {
@@ -88,10 +85,23 @@ server.on("upgrade", (req, socket, head) => {
 });
 
 export async function startServer(
-  appUpdater: AppUpdater,
+  appUpdater: { info: HostState["updater"] },
   logger: Logger,
+  env: HostEnv,
+  capabilities: {
+    supportsGlobalShortcuts: boolean;
+    supportsOverlayAttach: boolean;
+    supportsOcr: boolean;
+    hostType: "electron" | "native";
+  } = {
+    supportsGlobalShortcuts: true,
+    supportsOverlayAttach: true,
+    supportsOcr: true,
+    hostType: "electron",
+  },
 ): Promise<number> {
-  const configStore = new ConfigStore(eventPipe);
+  addFileUploadRoutes(server, env);
+  const configStore = new ConfigStore(eventPipe, env);
 
   websocketServer.on("connection", (socket) => {
     lastActiveClient = socket;
@@ -114,13 +124,17 @@ export async function startServer(
       name: "MAIN->CLIENT::log-entry",
       payload: { message: logger.history },
     });
+    sendEventTo("last-active", {
+      name: "MAIN->CLIENT::host-capabilities",
+      payload: capabilities,
+    });
   });
 
   server.addListener("request", async (req, res) => {
     if (req.url === "/config") {
       res.setHeader("content-type", "application/json");
       const resBody: HostState = {
-        version: app.getVersion(),
+        version: env.getVersion(),
         updater: appUpdater.info,
         contents: await configStore.load(),
       };

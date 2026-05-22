@@ -25,6 +25,19 @@ const visionBuild = await esbuild.build({
   outfile: 'dist/vision.js'
 })
 
+const nativeBackendContext = await esbuild.context({
+  entryPoints: ['src/native-backend.ts'],
+  bundle: true,
+  minify: !isDev,
+  platform: 'node',
+  external: ['electron', 'uiohook-napi', 'electron-overlay-window'],
+  outfile: 'dist/native-backend.js',
+  define: {
+    'process.env.STATIC': (isDev) ? '"../build/icons"' : '"."',
+    'process.env.VITE_DEV_SERVER_URL': (isDev) ? '"http://localhost:5173"' : 'null'
+  }
+})
+
 const mainContext = await esbuild.context({
   entryPoints: ['src/main.ts'],
   bundle: true,
@@ -48,7 +61,10 @@ const mainContext = await esbuild.context({
 
 if (isDev) {
   await mainContext.watch()
+  await nativeBackendContext.watch()
 } else {
   await mainContext.rebuild()
+  await nativeBackendContext.rebuild()
   mainContext.dispose()
+  nativeBackendContext.dispose()
 }

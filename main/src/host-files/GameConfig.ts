@@ -1,39 +1,43 @@
 import fs from "fs/promises";
 import path from "path";
 import ini from "ini";
-import { app } from "electron";
 import { hotkeyToString, CodeToKey } from "../../../ipc/KeyToCode";
 import { guessFileLocation } from "./utils";
 import type { Logger } from "../RemoteLogger";
 import type { ServerEvents } from "../server";
+import type { HostEnv } from "../host-env";
 
-const POSSIBLE_PATH =
-  process.platform === "win32"
-    ? [
-        path.join(
-          app.getPath("documents"),
-          "My Games\\Path of Exile 2\\poe2_production_Config.ini",
-        ),
-      ]
-    : process.platform === "linux"
-      ? [
-          path.join(
-            app.getPath("documents"),
-            "My Games/Path of Exile 2/poe2_production_Config.ini",
-          ),
-          path.join(
-            app.getPath("home"),
-            ".local/share/Steam/steamapps/compatdata/2694490/pfx/drive_c/users/steamuser/Documents/My Games/Path of Exile 2/poe2_production_Config.ini",
-          ),
-        ]
-      : process.platform === "darwin"
-        ? [
-            path.join(
-              app.getPath("appData"),
-              "Path of Exile 2/Preferences/poe2_production_Config.ini",
-            ),
-          ]
-        : [];
+function getPossiblePaths(env: HostEnv): string[] {
+  if (process.platform === "win32") {
+    return [
+      path.join(
+        env.getPath("documents"),
+        "My Games\\Path of Exile 2\\poe2_production_Config.ini",
+      ),
+    ];
+  }
+  if (process.platform === "linux") {
+    return [
+      path.join(
+        env.getPath("documents"),
+        "My Games/Path of Exile 2/poe2_production_Config.ini",
+      ),
+      path.join(
+        env.getPath("home"),
+        ".local/share/Steam/steamapps/compatdata/2694490/pfx/drive_c/users/steamuser/Documents/My Games/Path of Exile 2/poe2_production_Config.ini",
+      ),
+    ];
+  }
+  if (process.platform === "darwin") {
+    return [
+      path.join(
+        env.getPath("appData"),
+        "Path of Exile 2/Preferences/poe2_production_Config.ini",
+      ),
+    ];
+  }
+  return [];
+}
 
 export class GameConfig {
   private _wantedPath: string | null = null;
@@ -54,6 +58,7 @@ export class GameConfig {
   constructor(
     private server: ServerEvents,
     private logger: Logger,
+    private env: HostEnv,
   ) {}
 
   async readConfig(filePath: string) {
@@ -65,7 +70,7 @@ export class GameConfig {
     }
 
     if (!filePath.length) {
-      const guessedPath = await guessFileLocation(POSSIBLE_PATH);
+      const guessedPath = await guessFileLocation(getPossiblePaths(this.env));
       if (guessedPath != null) {
         filePath = guessedPath;
       } else {

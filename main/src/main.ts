@@ -16,6 +16,7 @@ import { GameLogWatcher } from "./host-files/GameLogWatcher";
 import { HttpProxy } from "./proxy";
 import { installExtension, VUEJS_DEVTOOLS } from "electron-devtools-installer";
 import { FileWriter } from "./host-files/FileWriter";
+import { electronHostEnv } from "./electron-host-env";
 
 if (!app.requestSingleInstanceLock()) {
   app.exit();
@@ -65,13 +66,18 @@ let tray: AppTray;
   app.on("ready", async () => {
     tray = new AppTray(eventPipe);
     const logger = new Logger(eventPipe);
-    const gameConfig = new GameConfig(eventPipe, logger);
+    const gameConfig = new GameConfig(eventPipe, logger, electronHostEnv);
     const poeWindow = new GameWindow();
     const appUpdater = new AppUpdater(eventPipe);
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const _httpProxy = new HttpProxy(server, logger);
-    const fileWriter = new FileWriter(eventPipe, logger);
-    const gameLogWatcher = new GameLogWatcher(eventPipe, logger, fileWriter);
+    const _httpProxy = new HttpProxy(server, logger, electronHostEnv);
+    const fileWriter = new FileWriter(eventPipe, logger, electronHostEnv);
+    const gameLogWatcher = new GameLogWatcher(
+      eventPipe,
+      logger,
+      fileWriter,
+      electronHostEnv,
+    );
 
     if (process.env.VITE_DEV_SERVER_URL) {
       try {
@@ -121,7 +127,7 @@ let tray: AppTray;
         );
         uIOhook.start();
         console.log("uIOhook started");
-        const port = await startServer(appUpdater, logger);
+        const port = await startServer(appUpdater, logger, electronHostEnv);
         // TODO: move up (currently crashes)
         logger.write(`info ${os.type()} ${os.release} / v${app.getVersion()}`);
         overlay.loadAppPage(port);

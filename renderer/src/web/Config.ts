@@ -655,6 +655,7 @@ function upgradeConfig(_config: Config): Config {
 
 function getConfigForHost(): HostConfig {
   const actions: ShortcutAction[] = [];
+  const caps = Host.capabilities.value;
 
   const config = AppConfig();
   const priceCheck = AppConfig("price-check") as widget.PriceCheckWidget;
@@ -778,7 +779,7 @@ function getConfigForHost(): HostConfig {
       }
     } else if (widget.wmType === "item-search") {
       const itemSearch = widget as ItemSearchWidget;
-      if (itemSearch.ocrGemsKey) {
+      if (itemSearch.ocrGemsKey && caps.supportsOcr) {
         actions.push({
           shortcut: itemSearch.ocrGemsKey,
           keepModKeys: true,

@@ -1,11 +1,11 @@
 import path from "path";
 import crypto from "crypto";
 import fs from "fs";
-import { app } from "electron";
 import type { Server } from "http";
+import type { HostEnv } from "../host-env";
 
-export function addFileUploadRoutes(server: Server) {
-  const uploadsPath = path.join(app.getPath("userData"), "apt-data", "files");
+export function addFileUploadRoutes(server: Server, env: HostEnv) {
+  const uploadsPath = path.join(env.getPath("userData"), "apt-data", "files");
 
   server.addListener("request", (req, res) => {
     if (req.method !== "GET" || !req.url?.startsWith("/uploads/")) return;
